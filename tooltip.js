@@ -126,12 +126,15 @@
                 clearTimeout(hideTimer);
                 if (mode || element.contains(event.relatedTarget) || (element === active && !bubble.hidden)) return;
                 clearTimeout(showTimer);
-                showTimer = setTimeout(show, delay, element, 0);
+                showTimer = setTimeout(() => {
+                    if (element.isConnected && element.matches(":hover")) show(element, 0);
+                }, delay);
             });
 
             document.addEventListener("mouseout", (event) => {
                 const element = pick(event);
                 if (!element || mode || element.contains(event.relatedTarget)) return;
+                clearTimeout(showTimer);
                 queueHide();
             });
 

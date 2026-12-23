@@ -29,6 +29,9 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Run tests
+        run: node --test
+
       - name: Build distribution files
         run: |
           npx --yes csso-cli@4.0.2 -i "tooltip.css" -o "tooltip.min.css" --comments first-exclamation
