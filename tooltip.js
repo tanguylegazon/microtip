@@ -1,5 +1,6 @@
 /*!
  * microtip is licensed under the MIT License.
+ * Copyright (c) 2026 Tanguy Bonandrini
  * https://github.com/tanguylegazon/microtip/blob/main/LICENSE
  */
 
