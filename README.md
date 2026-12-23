@@ -1,62 +1,48 @@
 # microtip
 
-A lightweight standalone tooltip component for plain web projects.
+**Thoughtful tooltips for web interfaces.**
 
-## Overview
-
-microtip is a small, framework-agnostic tooltip system for web interfaces.
-It is designed to be integrated with local files and used with a minimal HTML contract.
+A small tooltip component that adds contextual hints to existing HTML elements, with automatic positioning and a
+customizable appearance.
 
 ## Features
 
-- Single global tooltip element created at runtime
-- Tooltips on hover-capable pointers
-- Tooltips available from the keyboard
-- Tap-to-toggle tooltips on touch devices
-- Support for tooltip targets added after initialization
-- Automatic viewport-aware positioning with directional arrow support
-- No dependency on a framework, build step, or external runtime
+- Tooltips that adapt to available space, with directional arrows.
+- A consistent appearance in light and dark themes.
+- Support for dynamically added targets.
+- Accessible descriptions and reduced-motion and forced-colors support.
 
-## Installation
+## Getting started
 
-Copy `tooltip.css` and `tooltip.js` into the target project, then include them in the document.
-Keep `LICENSE` with the files when redistributing them.
-
-```html
-<link rel="stylesheet" href="path/to/tooltip.css">
-<script src="path/to/tooltip.js" defer></script>
-```
-
-Or use the distribution branch through jsDelivr:
+Include the stylesheet and script:
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/tanguylegazon/microtip@dist/tooltip.min.css">
 <script src="https://cdn.jsdelivr.net/gh/tanguylegazon/microtip@dist/tooltip.min.js" defer></script>
 ```
 
-Replace `dist` with a commit hash when the integration must remain immutable.
+For reproducible builds, replace `dist` with a specific commit. Alternatively, download the source files
+[`tooltip.css`](tooltip.css) and [`tooltip.js`](tooltip.js) and serve them locally.
+Keep `LICENSE` with redistributed files.
 
 ## Usage
 
-Tooltip:
+Add the `tooltip` class and `data-tooltip` to an element:
 
 ```html
-<button class="tooltip" data-tooltip="Saved locally">Save</button>
+<button class="tooltip" data-tooltip="Changes are saved on this device.">Save</button>
 ```
 
-Tooltips open on hover, keyboard focus, or tap on a touch device. A second tap or
-a tap outside closes a touch tooltip. When `data-tooltip` is used,
-the tooltip is linked to its target with `aria-describedby` while visible.
-Keep tooltip text concise and supplementary; the target must retain an accessible
-name of its own. Use a focusable target when the content must be available to
-keyboard users.
-Tooltip content is plain text and must not contain interactive elements.
+The tooltip is associated with its target through `aria-describedby` while visible. Keep the text concise and
+supplementary, and give the target an accessible name of its own. Use a focusable target when the description
+must be available through keyboard navigation. Tooltip content is plain text, not interactive content.
 
-Targets added after initialization are supported.
+Tooltips appear on hover or visible focus, and toggle on touch. Escape, outside touch interactions, and loss of
+window focus dismiss the tooltip; hover tooltips also close when the pointer leaves the target.
 
 ## Customization
 
-Override the public custom properties on `.ui-tooltip`:
+Override the public properties to match your interface:
 
 ```css
 .ui-tooltip {
@@ -68,14 +54,25 @@ Override the public custom properties on `.ui-tooltip`:
 }
 ```
 
-## Compatibility
+microtip targets modern browsers with support for `closest()`, `matchMedia()`, optional chaining and `color-mix()`.
 
-- Modern browsers with support for `closest`, `matchMedia`, optional chaining, and `color-mix()`
-- Hover tooltips are limited to devices with a fine pointer and hover capability
-- Hover tooltips disappear when the pointer leaves the target
-- Touch tooltips open on tap and close on a second tap or outside interaction
-- Tooltips close when the document loses visibility or the window loses focus
-- Reduced-motion and forced-colors preferences are respected
+## Development
+
+```sh
+git clone https://github.com/tanguylegazon/microtip.git
+cd microtip
+node --check tooltip.js
+```
+
+Use a local HTML page referencing `tooltip.css` and `tooltip.js` to try the component. The distribution workflow
+uses Node.js 24 and publishes the minified stylesheet and script to the `dist` branch.
+
+To build the distribution assets locally:
+
+```sh
+npx --yes csso-cli@4.0.2 -i tooltip.css -o tooltip.min.css --comments first-exclamation
+npx --yes terser@5.51.2 tooltip.js -o tooltip.min.js -c -m --comments
+```
 
 ## License
 
