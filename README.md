@@ -20,6 +20,7 @@ It is designed to be integrated with local files and used with a minimal HTML co
 ## Installation
 
 Copy `tooltip.css` and `tooltip.js` into the target project, then include them in the document.
+Keep `LICENSE` with the files when redistributing them.
 
 ```html
 <link rel="stylesheet" href="path/to/tooltip.css">
@@ -78,4 +79,4 @@ Override the public custom properties on `.ui-tooltip`:
 
 ## License
 
-This project is licensed under the terms of the MIT License. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
