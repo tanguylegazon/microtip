@@ -53,7 +53,7 @@ Override the public properties to match your interface:
 }
 ```
 
-microtip targets modern browsers with support for `closest()`, `matchMedia()`, optional chaining and `color-mix()`.
+Requires a modern browser with support for CSS `color-mix()`.
 
 ## Development
 
