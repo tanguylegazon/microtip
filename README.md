@@ -60,8 +60,10 @@ microtip targets modern browsers with support for `closest()`, `matchMedia()`, o
 ```sh
 git clone https://github.com/tanguylegazon/microtip.git
 cd microtip
-node --check tooltip.js
+node --test
 ```
+
+The test suite checks the tooltip interaction lifecycle.
 
 Use a local HTML page referencing `tooltip.css` and `tooltip.js` to try the component. The distribution workflow
 uses Node.js 24 and publishes the minified stylesheet and script to the `dist` branch.
