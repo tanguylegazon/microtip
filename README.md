@@ -33,9 +33,8 @@ Add the `tooltip` class and `data-tooltip` to an element:
 <button class="tooltip" data-tooltip="Changes are saved on this device.">Save</button>
 ```
 
-The tooltip is associated with its target through `aria-describedby` while visible. Keep the text concise and
-supplementary, and give the target an accessible name of its own. Use a focusable target when the description
-must be available through keyboard navigation. Tooltip content is plain text, not interactive content.
+While visible, the tooltip is associated with its target through `aria-describedby`. Tooltip content is plain text,
+not interactive content. Tooltips also support targets that receive keyboard focus.
 
 Tooltips appear on hover or visible focus, and toggle on touch. Escape, outside touch interactions, and loss of
 window focus dismiss the tooltip; hover tooltips also close when the pointer leaves the target.
@@ -61,8 +60,10 @@ microtip targets modern browsers with support for `closest()`, `matchMedia()`, o
 ```sh
 git clone https://github.com/tanguylegazon/microtip.git
 cd microtip
-node --check tooltip.js
+node --test
 ```
+
+The test suite checks the tooltip interaction lifecycle.
 
 Use a local HTML page referencing `tooltip.css` and `tooltip.js` to try the component. The distribution workflow
 uses Node.js 24 and publishes the minified stylesheet and script to the `dist` branch.
