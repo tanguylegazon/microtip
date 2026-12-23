@@ -33,17 +33,11 @@ Keep `LICENSE` with redistributed files.
 
 ## Usage
 
-Add the `tooltip` class and `data-tooltip` to an element:
+Elements with the `tooltip` class display the text defined in `data-tooltip`.
 
 ```html
 <button class="tooltip" data-tooltip="Changes are saved on this device.">Save</button>
 ```
-
-While visible, the tooltip is associated with its target through `aria-describedby`. Tooltip content is plain text,
-not interactive content. Tooltips also support targets that receive keyboard focus.
-
-Tooltips appear on hover or visible focus, and toggle on touch. Escape, outside touch interactions, and loss of
-window focus dismiss the tooltip; hover tooltips also close when the pointer leaves the target.
 
 ## Customization
 
