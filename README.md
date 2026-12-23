@@ -5,6 +5,12 @@
 A small tooltip component that adds contextual hints to existing HTML elements, with automatic positioning and a
 customizable appearance.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://tanguylegazon.github.io/assets/microtip/readme/preview-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://tanguylegazon.github.io/assets/microtip/readme/preview-light.png">
+  <img alt="Microtip displaying a Copy link tooltip beneath a toolbar icon" src="https://tanguylegazon.github.io/assets/microtip/readme/preview-light.png">
+</picture>
+
 ## Features
 
 - Tooltips that adapt to available space, with directional arrows.
