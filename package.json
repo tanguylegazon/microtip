@@ -1,0 +1,12 @@
+{
+  "name": "microtip-build",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "build": "csso -i tooltip.css -o tooltip.min.css --comments first-exclamation && terser tooltip.js -o tooltip.min.js -c -m --comments"
+  },
+  "devDependencies": {
+    "csso-cli": "4.0.2",
+    "terser": "5.51.2"
+  }
+}
