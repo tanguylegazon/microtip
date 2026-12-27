@@ -5,44 +5,152 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'tooltip.css'
-      - 'tooltip.js'
-      - 'LICENSE'
-      - '.github/workflows/distribute.yaml'
-      - '.github/workflows/purge-cache.yaml'
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: distribution
+  cancel-in-progress: false
 
 jobs:
-  distribute:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tree: ${{ steps.stage.outputs.tree }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install Node.js
-        uses: actions/setup-node@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
+          package-manager-cache: false
 
-      - name: Run tests
-        run: node --test
+      - name: Install build dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Test source
+        run: npm test
 
       - name: Build distribution files
-        run: |
-          npx --yes csso-cli@4.0.2 -i "tooltip.css" -o "tooltip.min.css" --comments first-exclamation
-          npx --yes terser@5.51.2 "tooltip.js" -o "tooltip.min.js" -c -m --comments
+        run: npm run build
 
-      - name: Push to distribution branch
+      - name: Test minified script
+        run: MICROTIP_TEST_SOURCE="$PWD/tooltip.min.js" npm test
+
+      - name: Stage distribution
+        id: stage
         run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/microtip-dist"
+          mkdir "$dist"
+          install -m 0644 LICENSE tooltip.min.css tooltip.min.js "$dist"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/microtip-build.index"
+          git -C "$dist" --git-dir="$GITHUB_WORKSPACE/.git" --work-tree="$dist" add -- LICENSE tooltip.min.css tooltip.min.js
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: microtip-dist
+          path: ${{ runner.temp }}/microtip-dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download distribution
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: microtip-dist
+          path: ${{ runner.temp }}/microtip-dist/
+
+      - name: Verify and publish distribution
+        id: publish
+        env:
+          EXPECTED_TREE: ${{ needs.build.outputs.tree }}
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/microtip-dist"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mapfile -d '' -t entries < <(find "$dist" -mindepth 1 -maxdepth 1 -print0)
+          test "${#entries[@]}" -eq 3
+          for file in LICENSE tooltip.min.css tooltip.min.js; do
+            test -f "$dist/$file"
+            test ! -L "$dist/$file"
+          done
+          export GIT_INDEX_FILE="$RUNNER_TEMP/microtip-publish.index"
+          git -C "$dist" --git-dir="$GITHUB_WORKSPACE/.git" --work-tree="$dist" add -- LICENSE tooltip.min.css tooltip.min.js
+          tree=$(git write-tree)
+          test "$tree" = "$EXPECTED_TREE"
+
+          # Superseded main runs must not replace a more recent distribution.
+          main=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ "$main" != "$GITHUB_SHA"$'\trefs/heads/main' ]]; then
+            echo "Main changed; skipping superseded distribution."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          previous=$(git ls-remote origin refs/heads/dist)
+          previous_sha=""
+          if [[ -n "$previous" ]]; then
+            previous_sha="${previous%%$'\t'*}"
+            test "$previous" = "$previous_sha"$'\trefs/heads/dist'
+            git fetch --no-tags --depth=1 origin refs/heads/dist
+            test "$(git rev-parse FETCH_HEAD)" = "$previous_sha"
+            if [[ "$(git rev-parse 'FETCH_HEAD^{tree}')" == "$tree" ]]; then
+              echo "Distribution unchanged."
+              echo "published=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
           git config --local user.name "github-actions[bot]"
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout --orphan dist
-          git reset
-          git add -f tooltip.min.css tooltip.min.js LICENSE
-          git commit -m "[bot] Build distribution files"
-          git push --force origin dist
+          if [[ -n "$previous_sha" ]]; then
+            commit=$(git commit-tree "$tree" -p "$previous_sha" -m "build: publish distribution for $GITHUB_SHA")
+            test "$(git rev-list --parents -n 1 "$commit")" = "$commit $previous_sha"
+            git merge-base --is-ancestor "$previous_sha" "$commit"
+          else
+            commit=$(git commit-tree "$tree" -m "build: publish distribution for $GITHUB_SHA")
+            test "$(git rev-list --parents -n 1 "$commit")" = "$commit"
+          fi
+          test "$(git rev-parse "$commit^{tree}")" = "$tree"
+
+          # Check main again immediately before the compare-and-swap publication.
+          main=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ "$main" != "$GITHUB_SHA"$'\trefs/heads/main' ]]; then
+            echo "Main changed; skipping superseded distribution."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git push "--force-with-lease=refs/heads/dist:$previous_sha" origin "$commit:refs/heads/dist"
+          test "$(git ls-remote --exit-code origin refs/heads/dist)" = "$commit"$'\trefs/heads/dist'
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+  purge:
+    # Retry even for identical trees: an earlier run may have published before a canceled purge.
+    needs: publish
+    permissions: {}
+    uses: ./.github/workflows/purge-cache.yaml

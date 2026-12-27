@@ -68,11 +68,11 @@ The test suite checks the tooltip interaction lifecycle.
 Use a local HTML page referencing `tooltip.css` and `tooltip.js` to try the component. The distribution workflow
 uses Node.js 24 and publishes the minified stylesheet and script to the `dist` branch.
 
-To build the distribution assets locally:
+To build the distribution assets locally with the locked development dependencies:
 
 ```sh
-npx --yes csso-cli@4.0.2 -i tooltip.css -o tooltip.min.css --comments first-exclamation
-npx --yes terser@5.51.2 tooltip.js -o tooltip.min.js -c -m --comments
+npm ci --ignore-scripts
+npm run build
 ```
 
 ## License
