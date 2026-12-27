@@ -15,6 +15,7 @@ function fixture() {
     let nextTimer = 0;
     const timers = new Map();
     const listeners = new Map();
+    let notify;
 
     function schedule(callback, delay = 0, ...args) {
         const id = ++nextTimer;
@@ -36,7 +37,7 @@ function fixture() {
         time = end;
     }
 
-    function element(label) {
+    function element(label, rect) {
         const attributes = new Map();
         const item = {
             dataset: label ? { tooltip: label } : {},
@@ -49,7 +50,7 @@ function fixture() {
             getAttribute: name => attributes.get(name) ?? null,
             setAttribute: (name, value) => attributes.set(name, value),
             removeAttribute: name => attributes.delete(name),
-            getBoundingClientRect: () => ({ left: 100, top: 100, bottom: 130, width: 40 }),
+            getBoundingClientRect: () => rect,
             closest: selector => selector === ".tooltip" && label ? item : null,
             contains: node => node === item || node?.parent === item,
             matches: selector => selector === ":hover" && item.hovered,
@@ -57,14 +58,15 @@ function fixture() {
         return item;
     }
 
-    const target = element("Copy link");
-    const other = element("Edit document");
+    const target = element("Copy link", { left: 100, right: 140, top: 100, bottom: 130, width: 40 });
+    const other = element("Edit document", { left: 230, right: 270, top: 100, bottom: 130, width: 40 });
+    const background = element(null);
     let bubble;
     const document = {
         readyState: "complete",
         querySelector: () => null,
         getElementById: () => null,
-        createElement: () => element(),
+        createElement: () => element(null, { left: 70, right: 170, top: 140, bottom: 168, width: 100 }),
         body: { appendChild: node => { bubble = node; } },
         addEventListener: (type, handler) => listeners.set(type, handler),
     };
@@ -72,6 +74,11 @@ function fixture() {
     vm.runInNewContext(source, {
         document,
         matchMedia: () => ({ matches: true }),
+        MutationObserver: class {
+            constructor(callback) { notify = records => { if (this.observing) callback(records); }; }
+            observe() { this.observing = true; }
+            disconnect() { this.observing = false; }
+        },
         setTimeout: schedule,
         clearTimeout: id => timers.delete(id),
         requestAnimationFrame: callback => schedule(callback, 16),
@@ -82,18 +89,21 @@ function fixture() {
         innerWidth: 800, innerHeight: 600,
     }, { filename: "tooltip.js" });
 
-    const dispatch = (type, target, relatedTarget = null) =>
-        listeners.get(type)({ target, relatedTarget });
+    const dispatch = (type, target, relatedTarget = null, details = {}) =>
+        listeners.get(type)({ target, relatedTarget, ...details });
 
     return {
-        target, other, bubble, advance, dispatch,
-        enter(element = target) {
+        target, other, bubble, background, advance, dispatch, notify,
+        enter(element = target, relatedTarget = null) {
             element.hovered = true;
-            dispatch("mouseover", element);
+            dispatch("mouseover", element, relatedTarget);
         },
-        leave(element = target) {
+        leave(element = target, relatedTarget = null, details = {}) {
             element.hovered = false;
-            dispatch("mouseout", element);
+            dispatch("mouseout", element, relatedTarget, details);
+        },
+        move(x, y) {
+            dispatch("mousemove", background, null, { clientX: x, clientY: y });
         },
     };
 }
@@ -173,4 +183,126 @@ test("moving directly to another target opens only its tooltip", () => {
     f.leave(f.other);
     f.advance(300);
     assertHidden(f);
+});
+
+test("slow pointer travel across the narrow gap and over the bubble keeps it open", () => {
+    const f = fixture();
+    f.enter();
+    f.advance(520);
+    f.leave(f.target, f.background, { clientX: 120, clientY: 131 });
+    for (const y of [133, 136, 139]) {
+        f.advance(200);
+        assertVisible(f.bubble, f.target, "Copy link");
+        f.move(120, y);
+    }
+    f.enter(f.bubble, f.background);
+    f.advance(1000);
+    assertVisible(f.bubble, f.target, "Copy link");
+    f.leave(f.bubble, f.background, { clientX: 180, clientY: 159 });
+    f.advance(250);
+    assertHidden(f);
+});
+
+test("stationary gap and nearby pointer movement outside the actual gap dismiss", () => {
+    for (const x of [120, 141]) {
+        const f = fixture();
+        f.enter();
+        f.advance(520);
+        f.leave(f.target, f.background, { clientX: x, clientY: 131 });
+        f.advance(x === 120 ? 450 : 250);
+        assertHidden(f);
+    }
+    const f = fixture();
+    f.enter();
+    f.advance(520);
+    f.leave(f.target, f.background, { clientX: 120, clientY: 131 });
+    f.advance(200);
+    f.move(141, 135);
+    f.advance(90);
+    f.move(142, 135);
+    f.advance(160);
+    assertHidden(f);
+});
+
+test("direct movement between trigger and bubble does not schedule dismissal", () => {
+    const f = fixture();
+    f.enter();
+    f.advance(520);
+    f.leave(f.target, f.bubble);
+    f.enter(f.bubble, f.target);
+    f.advance(1000);
+    assertVisible(f.bubble, f.target, "Copy link");
+    f.leave(f.bubble, f.target);
+    f.enter(f.target, f.bubble);
+    f.advance(1000);
+    assertVisible(f.bubble, f.target, "Copy link");
+    f.leave();
+    f.advance(250);
+    assertHidden(f);
+});
+
+test("Escape dismisses while crossing the gap or directly hovering the bubble", () => {
+    for (const overBubble of [false, true]) {
+        const f = fixture();
+        f.enter();
+        f.advance(520);
+        f.leave(f.target, f.background, { clientX: 120, clientY: 131 });
+        if (overBubble) f.enter(f.bubble, f.background);
+        f.dispatch("keydown", f.background, null, { key: "Escape" });
+        f.advance(300);
+        assertHidden(f);
+    }
+});
+
+test("switching from an already visible tooltip does not retain its old content", () => {
+    const f = fixture();
+    f.enter();
+    f.advance(520);
+    f.leave();
+    f.enter(f.other);
+    f.advance(250);
+    assertHidden(f);
+    f.advance(270);
+    assertVisible(f.bubble, f.other, "Edit document");
+});
+
+test("detached active elements are dismissed and their owned descriptions cleaned up", () => {
+    const f = fixture();
+    f.enter();
+    f.advance(520);
+    f.notify([{ type: "childList" }]);
+    assertVisible(f.bubble, f.target, "Copy link");
+    f.target.isConnected = false;
+    f.notify([{ type: "childList" }]);
+    f.advance(150);
+    assertHidden(f);
+});
+
+test("deleting tooltip data removes only the owned ARIA reference", () => {
+    const f = fixture();
+    f.target.setAttribute("aria-describedby", "hint");
+    f.enter();
+    f.advance(520);
+    assert.equal(f.target.getAttribute("aria-describedby"), "hint ui-tooltip");
+    f.target.setAttribute("aria-describedby", "hint ui-tooltip external");
+    delete f.target.dataset.tooltip;
+    f.notify([{ target: f.target, attributeName: "data-tooltip" }]);
+    f.advance(150);
+    assert.equal(f.bubble.hidden, true);
+    assert.equal(f.target.getAttribute("aria-describedby"), "hint external");
+    f.enter(f.other);
+    f.advance(520);
+    assertVisible(f.bubble, f.other, "Edit document");
+    assert.equal(f.target.getAttribute("aria-describedby"), "hint external");
+});
+
+test("an existing description token is not owned by the tooltip", () => {
+    const f = fixture();
+    f.target.setAttribute("aria-describedby", "hint ui-tooltip");
+    f.enter();
+    f.advance(520);
+    f.leave();
+    f.advance(250);
+    assert.equal(f.bubble.hidden, true);
+    assert.equal(f.target.getAttribute("aria-describedby"), "hint ui-tooltip");
 });

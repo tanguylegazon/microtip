@@ -74,6 +74,10 @@
     transform: translateY(0) scale(1);
 }
 
+.ui-tooltip[data-visible="true"][data-hoverable] {
+    pointer-events: auto;
+}
+
 .ui-tooltip[hidden] {
     display: block;
     visibility: hidden;
