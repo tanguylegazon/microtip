@@ -18,8 +18,8 @@ if [[ "$tag_refs" != "$source_commit"$'\t'"refs/tags/$tag" ]]; then
 fi
 gh api --method GET "repos/$repository/commits/$source_commit" |
     jq -e --arg sha "$source_commit" '.sha == $sha and .commit.verification.verified and .commit.verification.reason == "valid"'
-# Use the repository-owned Test workflow, not an arbitrary matching check name.
-gh api --method GET "repos/$repository/actions/workflows/test.yaml/runs?head_sha=$source_commit&event=push&status=success" |
+# Use the repository-owned Quality workflow to verify the exact source commit.
+gh api --method GET "repos/$repository/actions/workflows/quality.yaml/runs?head_sha=$source_commit&event=push&status=success" |
     jq -e --arg sha "$source_commit" --arg repo "$repository" \
         'any(.workflow_runs[]; .head_sha == $sha and .head_branch == "main" and .event == "push" and .conclusion == "success" and .repository.full_name == $repo and .head_repository.full_name == $repo)'
 
