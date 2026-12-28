@@ -3,9 +3,12 @@
   "private": true,
   "scripts": {
     "test": "node --test",
-    "build": "csso -i tooltip.css -o tooltip.min.css --comments first-exclamation && terser tooltip.js -o tooltip.min.js -c -m --comments"
+    "build": "csso -i tooltip.css -o tooltip.min.css --comments first-exclamation && terser tooltip.js -o tooltip.min.js -c -m --comments",
+    "lint:commit": "commitlint"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "csso-cli": "4.0.2",
     "terser": "5.51.4"
   }
