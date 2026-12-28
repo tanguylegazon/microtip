@@ -66,7 +66,8 @@ node --test
 The test suite checks the tooltip interaction lifecycle.
 
 Use a local HTML page referencing `tooltip.css` and `tooltip.js` to try the component. The distribution workflow
-uses Node.js 24 and publishes the minified stylesheet and script to the `dist` branch.
+uses Node.js 24 and publishes the minified stylesheet and script to the `dist` branch. A stable version tag
+(`vX.Y.Z`) on the signed, tested main commit prepares a verified GitHub release draft for review.
 
 To build the distribution assets locally with the locked development dependencies:
 
