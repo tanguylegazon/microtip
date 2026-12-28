@@ -20,12 +20,15 @@
         const pick = (e) => e.target.closest?.(".tooltip");
         const delay = 500;
         const leaveDelay = 100;
+        const gapDelay = 300;
         const hideDelay = 150;
         const gap = 10;
         const pad = 12;
 
         let active = null;
+        let described = null;
         let mode = 0;
+        let crossing = false;
         let showTimer = 0;
         let hideTimer = 0;
         let frame = 0;
@@ -37,17 +40,26 @@
         const describe = (element) => {
             if (!element.dataset.tooltip) return;
             const ids = (element.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
-            if (!ids.includes(bubble.id)) element.setAttribute("aria-describedby", [...ids, bubble.id].join(" "));
+            if (!ids.includes(bubble.id)) {
+                element.setAttribute("aria-describedby", [...ids, bubble.id].join(" "));
+                described = element;
+            }
         };
         const undescribe = () => {
-            if (!active?.dataset.tooltip) return;
-            const ids = (active.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== bubble.id);
-            ids.length ? active.setAttribute("aria-describedby", ids.join(" ")) : active.removeAttribute("aria-describedby");
+            if (!described) return;
+            const ids = (described.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== bubble.id);
+            ids.length ? described.setAttribute("aria-describedby", ids.join(" ")) : described.removeAttribute("aria-describedby");
+            described = null;
+        };
+        const cancelHide = () => {
+            clearTimeout(hideTimer);
+            crossing = false;
         };
 
         const place = () => {
             frame = 0;
             if (!active) return;
+            if (!active.isConnected) return hide();
 
             const rect = active.getBoundingClientRect();
             const width = bubble.offsetWidth;
@@ -83,16 +95,21 @@
 
         const show = (element, nextMode) => {
             const value = text(element);
-            if (!value) return;
+            if (!value || !element.isConnected) return;
 
             clearTimeout(showTimer);
-            clearTimeout(hideTimer);
+            cancelHide();
             if (active !== element) {
                 undescribe();
+                observer.disconnect();
                 active = element;
                 describe(element);
+                observer.observe(document, { childList: true, subtree: true });
+                observer.observe(element, { attributes: true, attributeFilter: ["data-tooltip"] });
             }
             mode = nextMode;
+            if (mode === 0) data.hoverable = "";
+            else delete data.hoverable;
             bubble.textContent = value;
             bubble.hidden = false;
             bubble.setAttribute("aria-hidden", "false");
@@ -102,29 +119,57 @@
 
         const hide = () => {
             clearTimeout(showTimer);
-            clearTimeout(hideTimer);
+            cancelHide();
             frame && cancelAnimationFrame(frame);
             frame = 0;
+            observer.disconnect();
             undescribe();
             active = null;
             mode = 0;
+            delete data.hoverable;
             delete data.visible;
             hideTimer = setTimeout(() => {
                 bubble.hidden = true;
                 bubble.setAttribute("aria-hidden", "true");
             }, hideDelay);
         };
-        const queueHide = () => {
-            clearTimeout(hideTimer);
-            hideTimer = setTimeout(hide, leaveDelay);
+        const observer = new MutationObserver(records => {
+            if (active && (!active.isConnected || records.some(record =>
+                record.target === active && record.attributeName === "data-tooltip" && !active.dataset.tooltip
+            ))) hide();
+        });
+
+        const inGap = ({ clientX: x, clientY: y }) => {
+            const trigger = active.getBoundingClientRect();
+            const tip = bubble.getBoundingClientRect();
+            const low = data.side === "bottom" ? trigger.bottom : tip.bottom;
+            const high = data.side === "bottom" ? tip.top : trigger.top;
+            return x >= Math.max(trigger.left, tip.left) && x <= Math.min(trigger.right, tip.right)
+                && y >= low && y <= high;
+        };
+        const queueHide = (event) => {
+            cancelHide();
+            // Allow slow travel across the actual gap without retaining a tooltip elsewhere.
+            crossing = active !== null && inGap(event);
+            hideTimer = setTimeout(hide, crossing ? gapDelay : leaveDelay);
         };
 
         if (hover) {
             document.addEventListener("mouseover", (event) => {
+                if (bubble.contains(event.target)) {
+                    if (active && mode === 0) {
+                        clearTimeout(showTimer);
+                        cancelHide();
+                    }
+                    return;
+                }
                 const element = pick(event);
-                if (!element) return;
-                clearTimeout(hideTimer);
-                if (mode || element.contains(event.relatedTarget) || (element === active && !bubble.hidden)) return;
+                if (!element || mode || element.contains(event.relatedTarget)) return;
+                if (element === active) {
+                    cancelHide();
+                    return;
+                }
+                if (active) hide();
                 clearTimeout(showTimer);
                 showTimer = setTimeout(() => {
                     if (element.isConnected && element.matches(":hover")) show(element, 0);
@@ -132,12 +177,21 @@
             });
 
             document.addEventListener("mouseout", (event) => {
+                if (mode) return;
+                if (bubble.contains(event.target)) {
+                    if (active && !bubble.contains(event.relatedTarget) && !active.contains(event.relatedTarget))
+                        queueHide(event);
+                    return;
+                }
                 const element = pick(event);
-                if (!element || mode || element.contains(event.relatedTarget)) return;
+                if (!element || element.contains(event.relatedTarget)) return;
                 clearTimeout(showTimer);
-                queueHide();
+                if (element === active && !bubble.contains(event.relatedTarget)) queueHide(event);
             });
 
+            document.addEventListener("mousemove", event => {
+                if (crossing) queueHide(event);
+            }, { passive: true });
         }
 
         document.addEventListener("focusin", (event) => {

@@ -2,12 +2,15 @@ name: Test
 
 on:
   pull_request:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
 
 concurrency:
-  group: test-${{ github.event.pull_request.number }}
+  group: test-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -37,3 +40,18 @@ jobs:
 
       - name: Test minified script
         run: MICROTIP_TEST_SOURCE="$PWD/tooltip.min.js" npm test
+
+      - name: Verify reproducible release packaging
+        run: |
+          set -euo pipefail
+          first="$RUNNER_TEMP/release-first"
+          second="$RUNNER_TEMP/release-second"
+          bash tools/scripts/release-artifact.sh package "$first"
+          bash tools/scripts/release-artifact.sh package "$second"
+          cmp "$first/SHA256SUMS" "$second/SHA256SUMS"
+          cmp "$first/microtip.tar.gz" "$second/microtip.tar.gz"
+          printf '\nchanged' >> "$second/tooltip.min.js"
+          if bash tools/scripts/release-artifact.sh verify "$second"; then
+            echo "Modified release accepted unexpectedly" >&2
+            exit 1
+          fi
