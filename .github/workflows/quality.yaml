@@ -1,4 +1,4 @@
-name: Test
+name: Quality
 
 on:
   pull_request:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: test-${{ github.event.pull_request.number || github.sha }}
+  group: quality-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.24.0'
+          node-version-file: .node-version
           package-manager-cache: false
 
       - name: Install build dependencies

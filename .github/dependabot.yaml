@@ -6,10 +6,11 @@ updates:
     schedule:
       interval: weekly
     commit-message:
-      prefix: "build(deps)"
+      prefix: 'build(deps)'
+
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     commit-message:
-      prefix: "build(deps)"
+      prefix: 'build(deps)'
