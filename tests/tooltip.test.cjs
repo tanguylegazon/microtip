@@ -306,3 +306,31 @@ test("an existing description token is not owned by the tooltip", () => {
     assert.equal(f.bubble.hidden, true);
     assert.equal(f.target.getAttribute("aria-describedby"), "hint ui-tooltip");
 });
+
+test("changing a visible tooltip updates its content without restarting the hover delay", () => {
+    const f = fixture();
+    f.enter();
+    f.advance(520);
+    f.target.dataset.tooltip = "Link copied";
+    f.notify([{ target: f.target, attributeName: "data-tooltip" }]);
+    assertVisible(f.bubble, f.target, "Link copied");
+    f.leave();
+    f.advance(250);
+    assertHidden(f);
+});
+
+test("adding explicit tooltip text to an aria-label fallback associates its description", () => {
+    const f = fixture();
+    delete f.target.dataset.tooltip;
+    f.target.setAttribute("aria-label", "Copy link");
+    f.enter();
+    f.advance(520);
+    assert.equal(f.bubble.textContent, "Copy link");
+    assert.equal(f.target.getAttribute("aria-describedby"), null);
+    f.target.dataset.tooltip = "Copy link";
+    f.notify([{ target: f.target, attributeName: "data-tooltip" }]);
+    assertVisible(f.bubble, f.target, "Copy link");
+    f.leave();
+    f.advance(250);
+    assertHidden(f);
+});

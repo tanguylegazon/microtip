@@ -134,9 +134,16 @@
             }, hideDelay);
         };
         const observer = new MutationObserver(records => {
-            if (active && (!active.isConnected || records.some(record =>
-                record.target === active && record.attributeName === "data-tooltip" && !active.dataset.tooltip
-            ))) hide();
+            if (!active) return;
+            if (!active.isConnected) return hide();
+            if (!records.some(record => record.target === active && record.attributeName === "data-tooltip")) return;
+            const value = text(active);
+            if (!active.dataset.tooltip || !value) return hide();
+            describe(active);
+            if (bubble.textContent !== value) {
+                bubble.textContent = value;
+                queue();
+            }
         });
 
         const inGap = ({ clientX: x, clientY: y }) => {
